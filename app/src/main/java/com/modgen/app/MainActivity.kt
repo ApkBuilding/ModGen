@@ -11,6 +11,10 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.WebChromeClient
+import android.webkit.DownloadListener
+import android.app.DownloadManager
+import android.os.Environment
+import android.webkit.URLUtil
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
@@ -66,6 +70,22 @@ class MainActivity : Activity() {
         }
 
         web.webChromeClient = WebChromeClient()
+        web.setDownloadListener(DownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+            try {
+                val request = DownloadManager.Request(Uri.parse(url))
+                val filename = URLUtil.guessFileName(url, contentDisposition, mimeType)
+                request.setTitle(filename)
+                request.setDescription("Downloading from Modrinth")
+                request.setMimeType(mimeType)
+                request.addRequestHeader("User-Agent", userAgent)
+                request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename)
+                val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+                manager.enqueue(request)
+            } catch (_: Exception) {
+                // Keep the app stable if Android cannot start the download.
+            }
+        })
         web.loadUrl("file:///android_asset/index.html")
         setContentView(web)
     }
