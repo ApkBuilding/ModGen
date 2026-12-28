@@ -28,3 +28,8 @@ The Android APK workflow is `.github/workflows/android-apk.yml`. Push to `main` 
 - No API key is required for public Modrinth catalogue browsing.
 
 ModGen is an independent community app and is not affiliated with or endorsed by Modrinth or Mojang.
+
+
+### Android downloads
+
+ModGen hands supported HTTPS Modrinth file downloads to Android DownloadManager and saves them under `Download/ModGen/`.
