@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
+import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
