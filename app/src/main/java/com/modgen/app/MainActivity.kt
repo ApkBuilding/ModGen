@@ -7,15 +7,13 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
-import android.webkit.DownloadListener
 import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.webkit.SslError
-import android.webkit.URLUtil
+import android.net.http.SslError
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
@@ -61,24 +59,37 @@ class MainActivity : Activity() {
             }
         }
         web.webChromeClient = WebChromeClient()
-        web.setDownloadListener(DownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
-            try {
-                val request = DownloadManager.Request(Uri.parse(url))
-                val filename = URLUtil.guessFileName(url, contentDisposition, mimeType)
-                request.setTitle(filename)
-                request.setDescription("ModGen Minecraft download")
-                request.setMimeType(mimeType)
-                request.addRequestHeader("User-Agent", userAgent)
-                request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "ModGen/$filename")
-                val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-                manager.enqueue(request)
-            } catch (_: Exception) {
-                // DownloadManager reports failures through Android's download notification.
-            }
-        })
+        // All project file downloads are handed to Android DownloadManager.
+        web.addJavascriptInterface(ModGenDownloadBridge(this), "ModGenDownloader")
         web.loadUrl("file:///android_asset/index.html")
         setContentView(web)
+    }
+
+    private class ModGenDownloadBridge(private val context: Context) {
+        @JavascriptInterface
+        fun download(rawUrl: String, requestedName: String): Long {
+            return try {
+                val uri = Uri.parse(rawUrl)
+                val host = uri.host?.lowercase() ?: return -1L
+                if (uri.scheme != "https" || !(host == "cdn.modrinth.com" || host.endsWith(".modrinth.com"))) return -1L
+                val safeName = requestedName.substringAfterLast('/').substringAfterLast('\\')
+                    .replace(Regex("[^A-Za-z0-9._ -]"), "_")
+                    .take(160)
+                    .ifBlank { "minecraft-project-file" }
+                val request = DownloadManager.Request(uri).apply {
+                    setTitle(safeName)
+                    setDescription("ModGen • Downloads/ModGen")
+                    setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "ModGen/$safeName")
+                    setAllowedOverMetered(true)
+                    setAllowedOverRoaming(false)
+                }
+                val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                manager.enqueue(request)
+            } catch (_: Exception) {
+                -1L
+            }
+        }
     }
 
     override fun onBackPressed() {
